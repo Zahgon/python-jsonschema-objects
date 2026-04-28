@@ -5,20 +5,6 @@ import operator
 from python_jsonschema_objects import util, validators
 
 
-def MakeLiteral(name, typ, value, **properties):
-    properties.update({"type": typ})
-    klass = type(
-        str(name),
-        tuple((LiteralValue,)),
-        {
-            "__propinfo__": {
-                "__literal__": properties,
-                "__default__": properties.get("default"),
-            }
-        },
-    )
-
-    return klass(value)
 
 
 @functools.total_ordering
@@ -44,30 +30,11 @@ class LiteralValue(object):
         if constval is not None:
             self._value = constval
 
-    def as_dict(self):
-        return self.for_json()
 
-    def for_json(self):
-        return self._value
 
-    @classmethod
-    def default(cls):
-        return cls.__propinfo__.get("__default__")
 
-    @classmethod
-    def const(cls):
-        return cls.__propinfo__.get("__literal__", {}).get("const", None)
 
-    @classmethod
-    def propinfo(cls, propname):
-        if propname not in cls.__propinfo__:
-            return {}
-        return cls.__propinfo__[propname]
 
-    def serialize(self):
-        self.validate()
-        enc = util.ProtocolJSONEncoder()
-        return enc.encode(self)
 
     def __repr__(self):
         return "<Literal<%s> %s>" % (self._value.__class__.__name__, str(self._value))
@@ -77,17 +44,6 @@ class LiteralValue(object):
             return self._value
         return str(self._value)
 
-    def validate(self):
-        info = self.propinfo("__literal__")
-
-        # TODO: this duplicates logic in validators.ArrayValidator.check_items;
-        # unify it.
-        for param, paramval in sorted(
-            info.items(), key=lambda x: x[0].lower() != "type"
-        ):
-            validator = validators.registry(param)
-            if validator is not None:
-                validator(paramval, self._value, info)
 
     def __eq__(self, other):
         if isinstance(other, LiteralValue):
@@ -128,12 +84,6 @@ EXCLUDED_OPERATORS = set(
 )
 
 
-def dispatch_to_value(fn):
-    def wrapper(self, other):
-        return fn(self._value, other)
-        pass
-
-    return wrapper
 
 
 """ This attaches all the literal operators to LiteralValue

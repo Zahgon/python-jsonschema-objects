@@ -76,22 +76,10 @@ class ObjectBuilder(object):
         else:
             if resolver is not None:
 
-                def file_and_memory_handler(uri):
-                    if uri.startswith("file:"):
-                        return Resource.from_contents(self.relative_file_resolver(uri))
-                    return resolver(uri)
 
                 self.registry = Registry(retrieve=file_and_memory_handler)
             else:
 
-                def file_and_memory_handler(uri):
-                    if uri.startswith("file:"):
-                        return Resource.from_contents(self.relative_file_resolver(uri))
-                    raise RuntimeError(
-                        "No remote resource resolver provided. Cannot resolve {}".format(
-                            uri
-                        )
-                    )
 
                 self.registry = Registry(retrieve=file_and_memory_handler)
 
@@ -147,43 +135,12 @@ class ObjectBuilder(object):
         self._classes = None
         self._resolved = None
 
-    @property
-    def resolver(self) -> referencing._core.Resolver:
-        return self.registry.resolver()
 
-    @property
-    def schema(self):
-        try:
-            return copy.deepcopy(self._schema)
-        except AttributeError:
-            raise ValidationError("No schema provided")
 
-    @schema.setter
-    def schema(self, val):
-        setattr(self, "_schema", val)
 
-    @property
-    def classes(self):
-        if self._classes is None:
-            self._classes = self.build_classes()
-        return self._classes
 
-    def get_class(self, uri):
-        if self._resolved is None:
-            self._classes = self.build_classes()
-        return self._resolved.get(uri, None)
 
-    def relative_file_resolver(self, uri):
-        path = os.path.join(self.basedir, uri[8:])
-        with codecs.open(path, "r", "utf-8") as fin:
-            result = json.loads(fin.read())
-        return result
 
-    def validate(self, obj):
-        try:
-            return self.validator.validate(obj)
-        except jsonschema.ValidationError as e:
-            raise ValidationError(e)
 
     def build_classes(
         self,
@@ -217,37 +174,7 @@ class ObjectBuilder(object):
             A namespace containing all the generated classes
 
         """
-        opts = {"strict": strict, "any_of": any_of}
-        builder = classbuilder.ClassBuilder(self.resolver, opts)
-        for nm, defn in self.schema.get("definitions", {}).items():
-            resolved = self.resolver.lookup("#/definitions/" + nm)
-            uri = python_jsonschema_objects.util.resolve_ref_uri(
-                self.resolver._base_uri, "#/definitions/" + nm
-            )
-            builder.construct(uri, resolved.contents)
-
-        if standardize_names:
-            name_transform = lambda t: inflection.camelize(
-                inflection.parameterize(str(t), "_")
-            )
-        else:
-            name_transform = lambda t: t
-
-        nm = self.schema["title"] if "title" in self.schema else self.schema["$id"]
-        nm = inflection.parameterize(str(nm), "_")
-
-        builder.construct(nm, self.schema)
-        self._resolved = builder.resolved
-
-        classes = {}
-        for uri, klass in builder.resolved.items():
-            title = getattr(klass, "__title__", None)
-            if title is not None:
-                classes[name_transform(title)] = klass
-            elif not named_only:
-                classes[name_transform(uri.split("/")[-1])] = klass
-
-        return python_jsonschema_objects.util.Namespace.from_mapping(classes)
+        pass
 
 
 if __name__ == "__main__":
